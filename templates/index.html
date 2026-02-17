@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentiment AI | IMDB Review Classifier</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.3);
+            --text: #f8fafc;
+            --positive: #4ade80;
+            --negative: #f87171;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.15) 0, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.15) 0, transparent 50%);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            z-index: 10;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        h1 {
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+        }
+
+        p.subtitle {
+            font-size: 1.1rem;
+            opacity: 0.7;
+            font-weight: 300;
+        }
+
+        .main-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            animation: fadeInUp 0.8s ease-out;
+        }
+
+        textarea {
+            width: 100%;
+            height: 160px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 20px;
+            color: var(--text);
+            font-size: 1.1rem;
+            resize: none;
+            transition: all 0.3s ease;
+            margin-bottom: 24px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 4px var(--accent-glow);
+        }
+
+        .btn-predict {
+            width: 100%;
+            background: linear-gradient(to right, #38bdf8, #6366f1);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s transform;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-predict:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(56, 189, 248, 0.4);
+        }
+
+        .btn-predict:active {
+            transform: translateY(0);
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 40px;
+            display: none;
+        }
+
+        .result-card {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 24px;
+            text-align: center;
+            transition: all 0.4s ease;
+        }
+
+        .result-card h3 {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            opacity: 0.5;
+            margin-bottom: 15px;
+        }
+
+        .sentiment-badge {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 100px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        .positive .sentiment-badge {
+            background: rgba(74, 222, 128, 0.15);
+            color: var(--positive);
+        }
+
+        .negative .sentiment-badge {
+            background: rgba(248, 113, 113, 0.15);
+            color: var(--negative);
+        }
+
+        .confidence-meter {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 1s cubic-bezier(0.17, 0.67, 0.83, 0.67);
+        }
+
+        .conf-value {
+            font-size: 0.8rem;
+            opacity: 0.6;
+            margin-top: 8px;
+            display: block;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading {
+            display: none;
+            margin: 20px auto;
+            width: 30px;
+            height: 30px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: var(--accent);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Sentiment AI</h1>
+            <p class="subtitle">Analyze IMDB movie reviews using Dual-Engine Intelligence</p>
+        </header>
+
+        <main class="main-card">
+            <textarea id="reviewText" placeholder="Paste a movie review here..."></textarea>
+            
+            <button class="btn-predict" onclick="analyzeSentiment()">
+                <span id="btnText">Analyze Sentiment</span>
+                <div id="loader" class="loading"></div>
+            </button>
+
+            <div class="results" id="resultsArea">
+                <div class="result-card" id="baselineCard">
+                    <h3>Baseline (Linear)</h3>
+                    <div id="baselineSentiment"></div>
+                    <div class="confidence-meter">
+                        <div class="confidence-fill" id="baselineFill"></div>
+                    </div>
+                    <span class="conf-value" id="baselineConfText"></span>
+                </div>
+
+                <div class="result-card" id="lstmCard">
+                    <h3>Deep LSTM (Recurrent)</h3>
+                    <div id="lstmSentiment"></div>
+                    <div class="confidence-meter">
+                        <div class="confidence-fill" id="lstmFill"></div>
+                    </div>
+                    <span class="conf-value" id="lstmConfText"></span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        async function analyzeSentiment() {
+            const text = document.getElementById('reviewText').value;
+            if (!text.trim()) return;
+
+            // UI State
+            document.getElementById('btnText').style.display = 'none';
+            document.getElementById('loader').style.display = 'block';
+            document.getElementById('resultsArea').style.display = 'none';
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ review: text })
+                });
+
+                const data = await response.json();
+
+                // Update UI with Data
+                updateResult('baseline', data.baseline);
+                updateResult('lstm', data.lstm);
+
+                document.getElementById('resultsArea').style.display = 'grid';
+            } catch (err) {
+                alert('Connection to AI Server failed!');
+            } finally {
+                document.getElementById('btnText').style.display = 'block';
+                document.getElementById('loader').style.display = 'none';
+            }
+        }
+
+        function updateResult(model, data) {
+            const card = document.getElementById(`${model}Card`);
+            const sentDiv = document.getElementById(`${model}Sentiment`);
+            const fill = document.getElementById(`${model}Fill`);
+            const confText = document.getElementById(`${model}ConfText`);
+
+            card.className = `result-card ${data.label}`;
+            sentDiv.innerHTML = `<span class="sentiment-badge">${data.label.toUpperCase()}</span>`;
+            
+            const confPercent = (data.confidence * 100).toFixed(1);
+            confText.innerText = `${confPercent}% Confidence`;
+            
+            setTimeout(() => {
+                fill.style.width = `${confPercent}%`;
+            }, 100);
+        }
+    </script>
+</body>
+</html>
